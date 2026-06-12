@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="de" class="w-full h-full">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>FRAKTAL X — Kaleidoskopisches IFS-Studio</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: { colors: { dark: '#050506', panel: 'rgba(8,8,12,0.82)' } } } }
+</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+    body { background:#000; touch-action:none; overflow:hidden; -webkit-user-select:none; user-select:none; margin:0; width:100vw; height:100vh; }
+    canvas { display:block; width:100%!important; height:100%!important; }
+    ::-webkit-scrollbar { width:4px; }
+    ::-webkit-scrollbar-track { background:rgba(0,0,0,.1); }
+    ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.2); border-radius:2px; }
+    input[type=range] { -webkit-appearance:none; height:4px; border-radius:4px; background:linear-gradient(90deg,#7c3aed44,#7c3aed); outline:none; cursor:pointer; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 0 8px #a78bfa; cursor:pointer; }
+    .section-title { font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:#a1a1aa; font-weight:600; display:flex; align-items:center; gap:6px; }
+    .rec-pulse { animation: recpulse 1s infinite; }
+    @keyframes recpulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .tab-btn.active { background:rgba(167,139,250,.25); color:#fff; border-color:rgba(167,139,250,.5); }
+</style>
+</head>
+<body class="w-full h-full select-none relative">
+
+<div id="canvas-container" class="absolute inset-0 w-full h-full z-0 overflow-hidden"></div>
+
+<!-- Intro-Overlay: Music by Enzo Cage -->
+<div id="music-intro" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/85 backdrop-blur-md transition-opacity duration-700">
+    <div class="flex flex-col items-center gap-3 text-center px-6">
+        <i data-lucide="audio-waveform" class="w-12 h-12 text-purple-400"></i>
+        <h2 class="text-white text-2xl md:text-4xl font-light tracking-[0.3em] uppercase">Music by <span class="font-semibold text-purple-300">Enzo Cage</span></h2>
+        <p class="text-zinc-400 text-sm tracking-widest uppercase">Album „Sinus" — jetzt anhören</p>
+        <a href="https://audiomack.com/enzocage/album/sinus" target="_blank" rel="noopener" class="mt-2 text-purple-300 hover:text-white text-xs border border-purple-500/40 rounded-full px-4 py-1.5 transition-all hover:bg-purple-500/20">▶ audiomack.com/enzocage/album/sinus</a>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="absolute top-20 left-1/2 -translate-x-1/2 z-30 bg-black/80 backdrop-blur-md border border-purple-500/30 text-purple-200 px-6 py-2 rounded-full text-sm font-semibold tracking-wide shadow-2xl opacity-0 pointer-events-none transition-all duration-300">…</div>
+
+<!-- REC indicator -->
+<div id="rec-indicator" class="absolute top-4 left-1/2 -translate-x-1/2 z-30 hidden items-center gap-2 bg-black/70 backdrop-blur-md border border-red-500/40 text-red-400 px-4 py-1.5 rounded-full text-xs font-bold tracking-widest shadow-2xl">
+    <span class="w-2.5 h-2.5 rounded-full bg-red-500 rec-pulse"></span> REC <span id="rec-time">0:00</span>
+</div>
+
+<div id="ui-wrapper" class="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 md:p-4 transition-all duration-500 opacity-100">
+
+    <!-- Header -->
+    <header class="w-full flex justify-between items-start gap-2">
+        <div class="pointer-events-auto bg-panel backdrop-blur-md px-4 py-2 rounded-xl border border-white/10 flex items-center gap-3 shadow-2xl">
+            <div class="w-3 h-3 rounded-full bg-purple-500 animate-pulse"></div>
+            <div class="flex flex-col leading-tight">
+                <h1 class="text-white font-semibold tracking-wider text-sm md:text-base">FRAKTAL<span class="text-purple-400 font-light"> X</span></h1>
+                <span class="text-[9px] text-zinc-500 tracking-widest">Code by Felix Schmidt</span>
+            </div>
+            <span id="fps" class="text-[10px] text-zinc-500 font-mono hidden md:inline">60 fps</span>
+        </div>
+        <div class="pointer-events-auto flex gap-2 flex-wrap justify-end">
+            <button id="music-toggle" class="bg-panel backdrop-blur-md text-purple-300 p-2.5 rounded-xl border border-purple-500/30 hover:bg-purple-500/20 transition-all shadow-2xl" title="Musik-Player (M)"><i data-lucide="music" class="w-5 h-5"></i></button>
+            <button id="pause-btn" class="bg-panel backdrop-blur-md text-white p-2.5 rounded-xl border border-white/10 hover:bg-white/10 transition-all shadow-2xl" title="Pause / Play (Leertaste)"><i data-lucide="pause" class="w-5 h-5"></i></button>
+            <button id="random-btn" class="bg-panel backdrop-blur-md text-white p-2.5 rounded-xl border border-white/10 hover:bg-white/10 transition-all shadow-2xl" title="Zufalls-Fraktal (R)"><i data-lucide="dices" class="w-5 h-5"></i></button>
+            <button id="screenshot-btn" class="bg-panel backdrop-blur-md text-white p-2.5 rounded-xl border border-white/10 hover:bg-white/10 transition-all shadow-2xl" title="Screenshot (S)"><i data-lucide="camera" class="w-5 h-5"></i></button>
+            <button id="record-btn" class="bg-panel backdrop-blur-md text-white p-2.5 rounded-xl border border-white/10 hover:bg-red-500/30 transition-all shadow-2xl" title="Video aufnehmen (V)"><i data-lucide="video" class="w-5 h-5"></i></button>
+            <button id="fullscreen-btn" class="bg-panel backdrop-blur-md text-white p-2.5 rounded-xl border border-white/10 hover:bg-white/10 transition-all shadow-2xl" title="Vollbild (F)"><i data-lucide="maximize" class="w-5 h-5"></i></button>
+            <button id="toggle-ui" class="bg-panel backdrop-blur-md text-white p-2.5 rounded-xl border border-white/10 hover:bg-white/10 transition-all shadow-2xl" title="Interface ausblenden (H)"><i data-lucide="eye-off" class="w-5 h-5"></i></button>
+        </div>
+    </header>
+
+    <!-- Control Panel -->
+    <aside id="control-panel" class="pointer-events-auto absolute right-3 md:right-4 top-16 md:top-20 bottom-20 z-10 w-[88vw] max-w-[340px] bg-panel backdrop-blur-xl rounded-2xl border border-white/10 flex flex-col shadow-2xl overflow-hidden">
+        <!-- Tabs -->
+        <div class="flex gap-1 p-2 border-b border-white/10">
+            <button class="tab-btn active flex-1 text-[11px] py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white transition-all" data-tab="geometry">Geometrie</button>
+            <button class="tab-btn flex-1 text-[11px] py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white transition-all" data-tab="color">Farbe</button>
+            <button class="tab-btn flex-1 text-[11px] py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white transition-all" data-tab="motion">Animation</button>
+            <button class="tab-btn flex-1 text-[11px] py-1.5 rounded-lg border border-transparent text-zinc-400 hover:text-white transition-all" data-tab="presets">Presets</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+
+            <!-- ===== TAB: GEOMETRIE ===== -->
+            <div class="tab-page flex flex-col gap-4" data-page="geometry">
+                <span class="section-title"><i data-lucide="hexagon" class="w-3.5 h-3.5 text-purple-400"></i> Symmetrie-Achsen</span>
+                <div id="sliders-geometry-sym" class="flex flex-col gap-3"></div>
+                <span class="section-title mt-1"><i data-lucide="layers" class="w-3.5 h-3.5 text-purple-400"></i> Tiefen-Iteration</span>
+                <div id="sliders-geometry-iter" class="flex flex-col gap-3"></div>
+                <span class="section-title mt-1"><i data-lucide="move" class="w-3.5 h-3.5 text-purple-400"></i> Räumlicher Ausschnitt (Falt-Offset)</span>
+                <div id="sliders-geometry-fold" class="flex flex-col gap-3"></div>
+                <span class="section-title mt-1"><i data-lucide="search" class="w-3.5 h-3.5 text-purple-400"></i> Kamera</span>
+                <div id="sliders-geometry-cam" class="flex flex-col gap-3"></div>
+            </div>
+
+            <!-- ===== TAB: FARBE ===== -->
+            <div class="tab-page hidden flex-col gap-4" data-page="color">
+                <div class="flex flex-col gap-2">
+                    <label class="section-title">Farbwelt</label>
+                    <select id="input-palette" class="bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-purple-500 cursor-pointer"></select>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <label class="section-title">Farb-Modus (Mapping)</label>
+                    <select id="input-colormode" class="bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-purple-500 cursor-pointer">
+                        <option value="0">Glow (weiches Leuchten)</option>
+                        <option value="1">Distanzfeld (Konturen)</option>
+                        <option value="2">Iterations-Bänder</option>
+                        <option value="3">Orbit-Trap (psychedelisch)</option>
+                        <option value="4">Winkel-Spektrum</option>
+                    </select>
+                </div>
+                <span class="section-title mt-1"><i data-lucide="palette" class="w-3.5 h-3.5 text-purple-400"></i> Farbanimation</span>
+                <div id="sliders-color-anim" class="flex flex-col gap-3"></div>
+                <span class="section-title mt-1"><i data-lucide="sun" class="w-3.5 h-3.5 text-purple-400"></i> Bild-Tuning</span>
+                <div id="sliders-color-tune" class="flex flex-col gap-3"></div>
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/5">
+                    <label class="text-sm font-medium text-white">Farben invertieren</label>
+                    <button id="invert-toggle" class="toggle w-12 h-6 rounded-full bg-zinc-700 p-1 transition-all flex items-center justify-start"><span class="w-4 h-4 rounded-full bg-white shadow-md"></span></button>
+                </div>
+            </div>
+
+            <!-- ===== TAB: ANIMATION ===== -->
+            <div class="tab-page hidden flex-col gap-4" data-page="motion">
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/5">
+                    <div><label class="text-sm font-medium text-white block">Auto-Morph</label><span class="text-[10px] text-zinc-400">Falt-Offset wandert von selbst</span></div>
+                    <button id="morph-toggle" class="toggle w-12 h-6 rounded-full bg-purple-600 p-1 transition-all flex items-center justify-end"><span class="w-4 h-4 rounded-full bg-white shadow-md"></span></button>
+                </div>
+                <div id="sliders-motion" class="flex flex-col gap-3"></div>
+                <span class="section-title mt-1"><i data-lucide="film" class="w-3.5 h-3.5 text-purple-400"></i> Video-Aufnahme</span>
+                <div class="flex flex-col gap-2">
+                    <select id="rec-quality" class="bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-purple-500 cursor-pointer">
+                        <option value="8">Standard (8 Mbit/s)</option>
+                        <option value="16" selected>Hoch (16 Mbit/s)</option>
+                        <option value="35">Ultra (35 Mbit/s)</option>
+                    </select>
+                    <button id="record-btn2" class="bg-red-500/20 hover:bg-red-500/40 border border-red-500/40 text-red-300 rounded-xl py-2.5 text-sm font-semibold transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="circle" class="w-4 h-4"></i> Aufnahme starten
+                    </button>
+                    <span class="text-[10px] text-zinc-500">Speichert als WebM-Video in voller Render-Auflösung.</span>
+                </div>
+            </div>
+
+            <!-- ===== TAB: PRESETS ===== -->
+            <div class="tab-page hidden flex-col gap-4" data-page="presets">
+                <span class="section-title"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-400"></i> Werks-Presets</span>
+                <div class="grid grid-cols-2 gap-2" id="preset-container"></div>
+                <span class="section-title mt-2"><i data-lucide="bookmark" class="w-3.5 h-3.5 text-purple-400"></i> Meine Presets</span>
+                <div class="grid grid-cols-1 gap-2" id="user-preset-container"></div>
+                <div class="flex gap-2">
+                    <input id="preset-name" type="text" placeholder="Name…" class="flex-1 bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:border-purple-500 min-w-0">
+                    <button id="save-preset-btn" class="bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 rounded-xl px-3 text-sm font-semibold transition-all">Speichern</button>
+                </div>
+                <button id="reset-btn" class="text-xs text-zinc-400 hover:text-white flex items-center gap-1 transition-colors mt-2"><i data-lucide="rotate-ccw" class="w-3 h-3"></i> Alles zurücksetzen</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ===== MUSIK-PLAYER (togglebar) ===== -->
+    <aside id="music-panel" class="pointer-events-auto absolute left-3 md:left-4 top-16 md:top-20 z-10 w-[88vw] max-w-[320px] bg-panel backdrop-blur-xl rounded-2xl border border-purple-500/20 shadow-2xl overflow-hidden flex-col hidden">
+        <!-- Kopf mit Titelbild & Album-Werbung -->
+        <div class="relative border-b border-white/10 overflow-hidden">
+            <img id="music-cover" src="cover.jpg" alt="Enzo Cage" class="w-full h-32 object-cover" onerror="this.style.display='none'; document.getElementById('music-cover-fallback').style.display='flex';">
+            <div id="music-cover-fallback" class="w-full h-32 bg-gradient-to-br from-purple-700 to-fuchsia-800 items-center justify-center hidden">
+                <i data-lucide="audio-waveform" class="w-10 h-10 text-white/70"></i>
+            </div>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none"></div>
+            <button id="music-close" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 hover:bg-black/80 border border-white/20 text-zinc-300 hover:text-white flex items-center justify-center transition-all" title="Player schließen">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <div class="absolute bottom-2 left-3 right-3">
+                <div class="text-white font-semibold text-sm tracking-wide truncate drop-shadow">Enzo Cage — Sinus</div>
+                <a href="https://audiomack.com/enzocage/album/sinus" target="_blank" rel="noopener" class="text-[11px] text-purple-300 hover:text-white transition-colors truncate block">Album auf Audiomack anhören ↗</a>
+            </div>
+        </div>
+
+        <!-- Now Playing + großer Play-Button -->
+        <div class="p-4 flex flex-col gap-3">
+            <div class="flex items-center gap-4">
+                <button id="music-play" class="shrink-0 w-16 h-16 rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-600 hover:from-purple-400 hover:to-fuchsia-500 text-white flex items-center justify-center shadow-[0_0_25px_rgba(168,85,247,0.55)] transition-all active:scale-95" title="Play / Pause">
+                    <i data-lucide="play" class="w-8 h-8 ml-1"></i>
+                </button>
+                <div class="min-w-0 flex-1">
+                    <div id="music-track-title" class="text-white text-sm font-medium truncate">Bereit — drück Play</div>
+                    <div id="music-status" class="text-[11px] text-zinc-400 truncate">15 Tracks · Album Sinus</div>
+                    <div class="flex justify-between text-[10px] text-zinc-500 font-mono mt-1">
+                        <span id="music-cur">0:00</span><span id="music-dur">0:00</span>
+                    </div>
+                    <input type="range" id="music-progress" min="0" max="100" value="0" class="w-full mt-0.5">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex gap-2">
+                    <button id="music-prev" class="p-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 hover:text-white transition-all" title="Vorheriger Track"><i data-lucide="skip-back" class="w-4 h-4"></i></button>
+                    <button id="music-next" class="p-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 hover:text-white transition-all" title="Nächster Track"><i data-lucide="skip-forward" class="w-4 h-4"></i></button>
+                    <button id="music-shuffle" class="p-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-500 hover:text-white transition-all" title="Shuffle"><i data-lucide="shuffle" class="w-4 h-4"></i></button>
+                </div>
+                <div class="flex items-center gap-1.5 flex-1 max-w-[110px]">
+                    <i data-lucide="volume-2" class="w-4 h-4 text-zinc-500 shrink-0"></i>
+                    <input type="range" id="music-volume" min="0" max="1" step="0.05" value="0.8" class="w-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- Playlist -->
+        <div id="music-playlist" class="max-h-[34vh] overflow-y-auto border-t border-white/10"></div>
+    </aside>
+
+    <!-- Footer Hints -->
+    <footer class="w-full text-center flex flex-col items-center gap-1">
+        <p class="text-[11px] text-white/60 bg-black/50 backdrop-blur-sm py-1.5 px-4 rounded-full border border-white/5 shadow-2xl">
+            <span class="hidden md:inline">🖱️ Drag = Falt-Offset • Shift+Drag = Achsenwinkel/Winkel-Drift • Rechtsklick-Drag = Verschieben • Rad = Zoom • Strg+Rad = Iterationstiefe • Doppelklick = Farbwelt</span>
+            <span class="inline md:hidden">📱 1 Finger = Falt-Offset • 2 Finger: Pinch = Zoom, Drehen = Achsenwinkel, Schieben = Pan • Doppeltipp = Farbwelt • 3 Finger = Drehtempo</span>
+        </p>
+    </footer>
+</div>
+
+<!-- Schwebender Musik-Play-Button (immer sichtbar, unübersehbar) -->
+<button id="music-fab" class="absolute bottom-5 left-5 z-20 w-14 h-14 rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white flex items-center justify-center shadow-[0_0_30px_rgba(168,85,247,0.7)] hover:scale-110 active:scale-95 transition-all animate-pulse" title="Musik abspielen — Enzo Cage: Sinus">
+    <i data-lucide="play" class="w-7 h-7 ml-0.5"></i>
+</button>
+
+<button id="floating-ui-toggle" class="absolute top-4 right-4 z-20 bg-panel backdrop-blur-md text-white/50 hover:text-white p-3 rounded-full border border-white/5 hover:border-white/20 transition-all duration-300 opacity-0 pointer-events-none shadow-2xl" title="Interface einblenden">
+    <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+</button>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+// SHADER
+// ============================================================
+const vertexShader = `void main(){ gl_Position = vec4(position,1.0); }`;
+
+const fragmentShader = `
+precision highp float;
+uniform vec2  u_resolution;
+uniform float u_time;
+uniform float u_zoom;
+uniform vec2  u_pan;
+uniform vec2  u_fold;        // räumlicher Ausschnitt der in die Tiefe fallenden Iteration
+uniform float u_axes;        // Anzahl Symmetrie-Achsen
+uniform float u_axisAngle;   // relativer Winkel der Symmetrieachsen
+uniform float u_angleStep;   // Winkel-Drift pro Iterationsstufe
+uniform float u_rotPhase;    // akkumulierte Eigenrotation
+uniform float u_scale;       // Skalierung pro Iteration
+uniform float u_skew;        // anisotrope Verzerrung
+uniform int   u_iterations;
+uniform int   u_palette;
+uniform int   u_colorMode;
+uniform float u_colorPhase;  // akkumulierter Farbzyklus
+uniform float u_hueShift;
+uniform float u_colorScale;  // Bänder-Dichte
+uniform float u_saturation;
+uniform float u_brightness;
+uniform float u_contrast;
+uniform float u_glowStrength;
+uniform float u_invert;
+
+#define MAX_ITER 64
+
+vec3 pal(float t, vec3 a, vec3 b, vec3 c, vec3 d){ return a + b*cos(6.28318*(c*t+d)); }
+
+vec3 getPaletteColor(float t, int p){
+    t += u_hueShift;
+    if(p==0)  return pal(t, vec3(.5),vec3(.5),vec3(1.),vec3(0.,.33,.67));            // Neon Psychedelic
+    if(p==1)  return pal(t, vec3(.5),vec3(.5),vec3(2.,1.,0.),vec3(.5,.2,.25));       // Kosmisches Plasma
+    if(p==2)  return pal(t, vec3(.5),vec3(.5),vec3(.8,.9,1.),vec3(0.,.1,.2));        // Eisplanet
+    if(p==3)  return pal(t, vec3(.5),vec3(.5),vec3(1.,.7,.8),vec3(.6,.2,.8));        // Cyberpunk
+    if(p==4)  return pal(t, vec3(.5),vec3(.5),vec3(.2,.9,.3),vec3(0.,.1,.3));        // Smaragd-Matrix
+    if(p==5)  return vec3(fract(t));                                                  // Monochrom
+    if(p==6)  return vec3(step(.5,fract(t*3.5)));                                     // Zebra
+    if(p==7)  return pal(t, vec3(.6,.45,.3),vec3(.4,.35,.2),vec3(1.,.8,.4),vec3(0.,.1,.2));   // Golden Hour
+    if(p==8)  return pal(t, vec3(.5,.2,.8),vec3(.5,.1,.4),vec3(1.),vec3(.2,.5,.8));   // Ultraviolett
+    if(p==9)  return pal(t, vec3(.1,.3,.6),vec3(.1,.5,.4),vec3(1.,.8,1.2),vec3(.3,.6,.9));    // Tiefer Ozean
+    if(p==10) return pal(t, vec3(.3,.8,.2),vec3(.4,.1,.6),vec3(1.2,.9,1.5),vec3(.1,.4,.7));   // Toxic Waste
+    if(p==11) return pal(t, vec3(.5),vec3(.5),vec3(1.),vec3(0.,.33,.67));             // Regenbogen
+    if(p==12) return pal(t, vec3(.5,.3,.1),vec3(.4,.2,.1),vec3(.8,.6,1.),vec3(.2,.4,.6));     // Kupfer & Rost
+    if(p==13) return pal(t, vec3(.9,.5,.6),vec3(.1,.3,.2),vec3(1.),vec3(0.,.3,.6));   // Sakura
+    if(p==14) return pal(t, vec3(.7,.1,0.),vec3(.3,.8,0.),vec3(.5,1.,.5),vec3(0.,.2,.4));     // Solar Flare
+    if(p==15) return pal(t, vec3(.4,.1,.5),vec3(.6,.5,.1),vec3(1.,.5,.8),vec3(.2,.4,.6));     // Synthwave
+    if(p==16) return pal(t, vec3(.2,.6,.5),vec3(.4,.1,.3),vec3(.8,1.,.8),vec3(.5,.2,.1));     // Geisterlicht
+    if(p==17) return pal(t, vec3(.8,.5,.4),vec3(.2,.4,.2),vec3(2.,1.,1.),vec3(0.,.25,.25));   // Lava-Lagune
+    if(p==18) return pal(t, vec3(.6,.2,.4),vec3(.4,.4,.3),vec3(1.,1.5,.6),vec3(.1,.15,.4));   // Beerenrausch
+    if(p==19) return pal(t, vec3(.1,.1,.2),vec3(.6,.6,.7),vec3(1.,1.,1.),vec3(.0,.05,.1));    // Mondstahl
+    if(p==20) return pal(t, vec3(.9,.7,.3),vec3(.3,.3,.4),vec3(1.,1.,1.2),vec3(.6,.4,.1));    // Wüstengold
+    if(p==21) return pal(t, vec3(.4,.5,.2),vec3(.3,.4,.2),vec3(1.5,1.,.8),vec3(.2,.3,.1));    // Dschungelfieber
+    if(p==22) return pal(t, vec3(.0,.0,.0),vec3(.9,.2,.7),vec3(1.,1.,1.),vec3(.0,.5,.0));     // Schwarzlicht-Pink
+    if(p==23) { float s = fract(t*2.0); return mix(vec3(1.,.1,.3), vec3(.1,.4,1.), step(.5,s)); } // Duo Rot/Blau
+    return vec3(fract(t));
+}
+
+mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,-s,s,c); }
+
+void main(){
+    vec2 uv = (gl_FragCoord.xy - 0.5*u_resolution.xy)/u_resolution.y;
+    uv *= u_zoom;
+    uv += u_pan;
+
+    float glow = 0.0;
+    float dmin = 1000.0;
+    float trap = 1000.0;
+    float band = 0.0;
+    float lastAngle = 0.0;
+    float segment = 6.2831853 / max(u_axes, 1.0);
+
+    for(int i=0; i<MAX_ITER; i++){
+        if(i >= u_iterations) break;
+        float fi = float(i);
+
+        // 1. Kaleidoskop-Faltung über die Symmetrieachsen (mit relativem Achsenwinkel)
+        float ang = atan(uv.y, uv.x) + u_axisAngle + fi * u_angleStep;
+        float r = length(uv);
+        ang = mod(ang, segment) - 0.5*segment;
+        uv = r * vec2(cos(ang), sin(ang));
+
+        // 2. Spiegelnde Faltung + räumlicher Ausschnitt (Offset bestimmt, welcher Teil "in die Tiefe fällt")
+        uv = abs(uv) - u_fold;
+
+        // 3. Eigenrotation des Raums (pro Iteration leicht versetzt)
+        uv = rot(u_rotPhase + fi*0.05) * uv;
+
+        // 4. Skalieren + anisotrope Verzerrung
+        uv *= u_scale;
+        uv.x *= 1.0 + u_skew;
+
+        float d = length(uv);
+        dmin = min(dmin, d);
+        trap = min(trap, abs(uv.x) + abs(uv.y)*0.7);
+        glow += exp(-d * 0.45);
+        lastAngle = atan(uv.y, uv.x);
+        band = fi;
+    }
+
+    glow /= float(u_iterations);
+    glow *= u_glowStrength;
+
+    // Farb-Parameter t je nach Modus
+    float t;
+    if(u_colorMode == 0)      t = glow * 3.5 * u_colorScale + u_colorPhase;
+    else if(u_colorMode == 1) t = dmin * 4.0 * u_colorScale + u_colorPhase;
+    else if(u_colorMode == 2) t = band * 0.13 * u_colorScale + dmin*1.5 + u_colorPhase;
+    else if(u_colorMode == 3) t = 1.0/(trap*8.0*u_colorScale + 0.4) + u_colorPhase;
+    else                      t = lastAngle * 0.6366 * u_colorScale + glow + u_colorPhase;
+
+    vec3 col = getPaletteColor(t, u_palette);
+
+    // Helligkeit aus Glow / Distanzfeld
+    float lum;
+    if(u_colorMode == 1)      lum = smoothstep(0.4, 0.0, dmin) + glow*0.8;
+    else if(u_colorMode == 3) lum = clamp(0.12/(trap+0.05), 0.0, 2.2);
+    else                      lum = glow * 1.9;
+    col *= lum;
+
+    // Tone-Mapping gegen Ausbrennen im Zentrum
+    col = 1.0 - exp(-col * 1.35);
+
+    // Sättigung
+    float grey = dot(col, vec3(0.299,0.587,0.114));
+    col = mix(vec3(grey), col, u_saturation);
+
+    // Kontrast & Helligkeit
+    col = (col - 0.5) * u_contrast + 0.5;
+    col *= u_brightness;
+    col = max(col, 0.0);
+
+    // Invertieren
+    col = mix(col, 1.0 - col, u_invert);
+
+    gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+// ============================================================
+// STATE
+// ============================================================
+let scene, camera, renderer, material;
+
+const DEFAULTS = {
+    axes: 6, axisAngle: 0.0, angleStep: 0.12,
+    iterations: 16, scale: 1.32, skew: 0.0,
+    foldX: 0.42, foldY: 0.38,
+    zoom: 2.2, panX: 0, panY: 0,
+    rotSpeed: 0.6, axisDrift: 0.0, zoomPulse: 0.0, morphSpeed: 1.0, morphRange: 0.5,
+    palette: 0, colorMode: 0, colorSpeed: 1.0, hueShift: 0.0, colorScale: 1.0,
+    saturation: 1.0, brightness: 1.0, contrast: 1.0, glow: 1.0,
+};
+
+const state = {
+    ...DEFAULTS,
+    targetFoldX: DEFAULTS.foldX, targetFoldY: DEFAULTS.foldY,
+    targetZoom: DEFAULTS.zoom, targetPanX: 0, targetPanY: 0,
+    targetAxisAngle: 0, targetAngleStep: DEFAULTS.angleStep, targetRotSpeed: DEFAULTS.rotSpeed,
+    rotPhase: 0, colorPhase: 0,
+    autoMorph: true, invert: false, paused: false, uiVisible: true,
+};
+
+const PALETTES = ["Neon Psychedelic","Kosmisches Plasma","Eisplanet (Arktisch)","Cyberpunk","Smaragd-Matrix","Monochrom (Echtes Fraksl)","Alternierend Schwarz-Weiß","Golden Hour","Ultraviolett","Tiefer Ozean","Toxic Waste","Regenbogen","Kupfer & Rost","Sakura","Solar Flare","Synthwave Sunset","Geisterlicht","Lava-Lagune","Beerenrausch","Mondstahl","Wüstengold","Dschungelfieber","Schwarzlicht-Pink","Duotone Rot/Blau"];
+
+// Slider-Definitionen: [container, key, label, min, max, step, isInt, isTarget]
+const SLIDERS = [
+    ['sliders-geometry-sym','axes','Achsen-Anzahl',2,16,1,true,false],
+    ['sliders-geometry-sym','axisAngle','Achsenwinkel (relativ)',-3.1416,3.1416,0.001,false,'targetAxisAngle'],
+    ['sliders-geometry-sym','angleStep','Winkel-Drift pro Iteration',-0.6,0.6,0.001,false,'targetAngleStep'],
+    ['sliders-geometry-iter','iterations','Iterationstiefe',1,64,1,true,false],
+    ['sliders-geometry-iter','scale','Skalierung pro Stufe',1.05,1.9,0.005,false,false],
+    ['sliders-geometry-iter','skew','Verzerrung (anisotrop)',-0.5,0.5,0.005,false,false],
+    ['sliders-geometry-fold','foldX','Falt-Offset X',0.0,1.5,0.001,false,'targetFoldX'],
+    ['sliders-geometry-fold','foldY','Falt-Offset Y',0.0,1.5,0.001,false,'targetFoldY'],
+    ['sliders-geometry-cam','zoom','Zoom',0.15,8.0,0.01,false,'targetZoom'],
+    ['sliders-color-anim','colorSpeed','Farbzyklus-Tempo',0.0,4.0,0.05,false,false],
+    ['sliders-color-anim','hueShift','Farbton-Versatz',0.0,1.0,0.005,false,false],
+    ['sliders-color-anim','colorScale','Farb-Dichte (Bänder)',0.2,4.0,0.05,false,false],
+    ['sliders-color-tune','glow','Glow-Intensität',0.3,2.5,0.05,false,false],
+    ['sliders-color-tune','saturation','Sättigung',0.0,2.0,0.05,false,false],
+    ['sliders-color-tune','brightness','Helligkeit',0.3,2.5,0.05,false,false],
+    ['sliders-color-tune','contrast','Kontrast',0.4,2.5,0.05,false,false],
+    ['sliders-motion','rotSpeed','Dreh-Tempo (Eigenrotation)',-3.0,3.0,0.01,false,'targetRotSpeed'],
+    ['sliders-motion','axisDrift','Achsenwinkel-Drift',-1.0,1.0,0.005,false,false],
+    ['sliders-motion','zoomPulse','Zoom-Pulsieren',0.0,1.0,0.01,false,false],
+    ['sliders-motion','morphSpeed','Morph-Tempo',0.05,4.0,0.05,false,false],
+    ['sliders-motion','morphRange','Morph-Radius',0.05,1.0,0.01,false,false],
+];
+
+const PRESETS = [
+    { name:"Neon Vortex",      o:{ axes:6, axisAngle:0, angleStep:0.12, iterations:16, scale:1.32, foldX:0.42, foldY:0.38, zoom:2.3, palette:0, colorMode:0, rotSpeed:0.6, colorSpeed:1.5 } },
+    { name:"Supernova",        o:{ axes:8, axisAngle:0.4, angleStep:0.21, iterations:22, scale:1.24, foldX:0.55, foldY:0.3, zoom:1.8, palette:1, colorMode:3, rotSpeed:1.1, colorSpeed:0.8 } },
+    { name:"Eiskathedrale",    o:{ axes:12, axisAngle:0.26, angleStep:0.05, iterations:18, scale:1.38, foldX:0.3, foldY:0.52, zoom:3.0, palette:2, colorMode:1, rotSpeed:0.25, colorSpeed:0.5 } },
+    { name:"Cyber Gate",       o:{ axes:4, axisAngle:0.785, angleStep:0.3, iterations:14, scale:1.45, foldX:0.62, foldY:0.44, zoom:1.6, palette:3, colorMode:2, rotSpeed:1.4, colorSpeed:1.8 } },
+    { name:"Digitaler Wald",   o:{ axes:5, axisAngle:0.1, angleStep:-0.18, iterations:26, scale:1.22, foldX:0.36, foldY:0.6, zoom:2.6, palette:4, colorMode:0, rotSpeed:0.18, colorSpeed:1.0 } },
+    { name:"Fraksl Klassik",   o:{ axes:2, axisAngle:0, angleStep:0.12, iterations:20, scale:1.32, foldX:0.45, foldY:0.4, zoom:2.2, palette:5, colorMode:0, rotSpeed:0.5, colorSpeed:0.6 } },
+    { name:"Mandala-Puls",     o:{ axes:10, axisAngle:0.314, angleStep:0.08, iterations:24, scale:1.28, foldX:0.5, foldY:0.5, zoom:2.0, palette:15, colorMode:4, rotSpeed:0.35, colorSpeed:1.2, zoomPulse:0.35 } },
+    { name:"Orbit-Traum",      o:{ axes:7, axisAngle:-0.5, angleStep:0.16, iterations:30, scale:1.18, foldX:0.33, foldY:0.47, zoom:1.4, palette:11, colorMode:3, rotSpeed:0.8, colorSpeed:2.0 } },
+    { name:"Zebra Abstrakt",   o:{ axes:3, axisAngle:0.2, angleStep:0.25, iterations:12, scale:1.4, foldX:0.55, foldY:0.35, zoom:2.4, palette:6, colorMode:2, rotSpeed:0.45, colorSpeed:0.7 } },
+    { name:"Tiefsee-Sog",      o:{ axes:9, axisAngle:0.0, angleStep:-0.07, iterations:36, scale:1.15, foldX:0.28, foldY:0.42, zoom:1.2, palette:9, colorMode:1, rotSpeed:-0.4, colorSpeed:0.9 } },
+];
+
+// ============================================================
+// WEBGL
+// ============================================================
+function initWebGL(){
+    scene = new THREE.Scene();
+    camera = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+    renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:"high-performance", preserveDrawingBuffer:true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    material = new THREE.ShaderMaterial({
+        vertexShader, fragmentShader,
+        uniforms: {
+            u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+            u_time:{value:0}, u_zoom:{value:state.zoom},
+            u_pan:{value:new THREE.Vector2(0,0)},
+            u_fold:{value:new THREE.Vector2(state.foldX, state.foldY)},
+            u_axes:{value:state.axes}, u_axisAngle:{value:0}, u_angleStep:{value:state.angleStep},
+            u_rotPhase:{value:0}, u_scale:{value:state.scale}, u_skew:{value:0},
+            u_iterations:{value:state.iterations},
+            u_palette:{value:0}, u_colorMode:{value:0}, u_colorPhase:{value:0},
+            u_hueShift:{value:0}, u_colorScale:{value:1},
+            u_saturation:{value:1}, u_brightness:{value:1}, u_contrast:{value:1},
+            u_glowStrength:{value:1}, u_invert:{value:0},
+        },
+        depthWrite:false, depthTest:false
+    });
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2), material));
+}
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function showToast(msg){
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+    clearTimeout(window._toastT);
+    window._toastT = setTimeout(()=>{ t.classList.remove('opacity-100'); t.classList.add('opacity-0'); },1600);
+}
+
+const sliderEls = {};
+function buildSliders(){
+    SLIDERS.forEach(([containerId, key, label, min, max, step, isInt, targetKey])=>{
+        const wrap = document.createElement('div');
+        wrap.className = "flex flex-col gap-1.5";
+        wrap.innerHTML = `<div class="flex justify-between text-xs font-medium">
+            <span class="text-zinc-300">${label}</span>
+            <span class="text-purple-400 font-mono" id="val-${key}"></span></div>
+            <input type="range" id="input-${key}" min="${min}" max="${max}" step="${step}" class="w-full">`;
+        document.getElementById(containerId).appendChild(wrap);
+        const input = wrap.querySelector('input');
+        const valEl = wrap.querySelector(`#val-${key}`);
+        sliderEls[key] = { input, valEl, isInt, targetKey };
+        input.value = state[key];
+        valEl.innerText = isInt ? state[key] : (+state[key]).toFixed(2);
+        input.addEventListener('input', e=>{
+            const v = isInt ? parseInt(e.target.value) : parseFloat(e.target.value);
+            state[key] = v;
+            if(targetKey) state[targetKey] = v;
+            valEl.innerText = isInt ? v : v.toFixed(2);
+        });
+    });
+}
+
+function syncSlider(key, value){
+    const s = sliderEls[key]; if(!s) return;
+    s.input.value = value;
+    s.valEl.innerText = s.isInt ? Math.round(value) : (+value).toFixed(2);
+}
+
+function syncAllUI(){
+    SLIDERS.forEach(([,key])=> syncSlider(key, state[key]));
+    document.getElementById('input-palette').value = state.palette;
+    document.getElementById('input-colormode').value = state.colorMode;
+    setToggle('invert-toggle', state.invert);
+    setToggle('morph-toggle', state.autoMorph);
+}
+
+function setToggle(id, on){
+    const btn = document.getElementById(id);
+    btn.className = `toggle w-12 h-6 rounded-full p-1 transition-all flex items-center ${on ? 'bg-purple-600 justify-end' : 'bg-zinc-700 justify-start'}`;
+}
+
+function setupTabs(){
+    document.querySelectorAll('.tab-btn').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+            document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.tab-page').forEach(p=>{
+                const active = p.dataset.page === btn.dataset.tab;
+                p.classList.toggle('hidden', !active);
+                p.classList.toggle('flex', active);
+            });
+        });
+    });
+}
+
+// ============================================================
+// PRESETS
+// ============================================================
+function applySettings(o){
+    Object.assign(state, o);
+    // Targets nachziehen
+    state.targetFoldX = state.foldX; state.targetFoldY = state.foldY;
+    state.targetZoom = state.zoom = (o.zoom !== undefined ? o.zoom : state.zoom);
+    state.targetPanX = state.panX = 0; state.targetPanY = state.panY = 0;
+    state.targetAxisAngle = state.axisAngle;
+    state.targetAngleStep = state.angleStep;
+    state.targetRotSpeed = state.rotSpeed;
+    syncAllUI();
+}
+
+function snapshotSettings(){
+    const o = {};
+    ['axes','axisAngle','angleStep','iterations','scale','skew','foldX','foldY','zoom','rotSpeed','axisDrift','zoomPulse','morphSpeed','morphRange','palette','colorMode','colorSpeed','hueShift','colorScale','saturation','brightness','contrast','glow','invert','autoMorph'].forEach(k=>o[k]=state[k]);
+    return o;
+}
+
+function setupPresets(){
+    const c = document.getElementById('preset-container');
+    PRESETS.forEach(p=>{
+        const btn = document.createElement('button');
+        btn.className = "px-3 py-2 bg-white/5 hover:bg-white/15 border border-white/10 rounded-xl text-left text-xs font-medium text-zinc-300 hover:text-white transition-all truncate";
+        btn.innerText = p.name;
+        btn.addEventListener('click', ()=>{ applySettings({...DEFAULTS, ...p.o}); showToast(`Preset: ${p.name}`); });
+        c.appendChild(btn);
+    });
+    renderUserPresets();
+    document.getElementById('save-preset-btn').addEventListener('click', ()=>{
+        const name = document.getElementById('preset-name').value.trim() || `Eigenes ${new Date().toLocaleTimeString('de')}`;
+        const list = loadUserPresets();
+        list.push({ name, o: snapshotSettings() });
+        localStorage.setItem('fraktalx-presets', JSON.stringify(list));
+        document.getElementById('preset-name').value = '';
+        renderUserPresets();
+        showToast(`Gespeichert: ${name}`);
+    });
+}
+
+function loadUserPresets(){
+    try { return JSON.parse(localStorage.getItem('fraktalx-presets')) || []; } catch(e){ return []; }
+}
+
+function renderUserPresets(){
+    const c = document.getElementById('user-preset-container');
+    c.innerHTML = '';
+    const list = loadUserPresets();
+    if(!list.length){ c.innerHTML = '<span class="text-[11px] text-zinc-500">Noch keine eigenen Presets gespeichert.</span>'; return; }
+    list.forEach((p, idx)=>{
+        const row = document.createElement('div');
+        row.className = "flex gap-1";
+        const btn = document.createElement('button');
+        btn.className = "flex-1 px-3 py-2 bg-purple-500/10 hover:bg-purple-500/25 border border-purple-500/20 rounded-xl text-left text-xs font-medium text-zinc-300 hover:text-white transition-all truncate";
+        btn.innerText = p.name;
+        btn.addEventListener('click', ()=>{ applySettings({...DEFAULTS, ...p.o}); showToast(`Preset: ${p.name}`); });
+        const del = document.createElement('button');
+        del.className = "px-2 bg-white/5 hover:bg-red-500/30 border border-white/10 rounded-xl text-zinc-500 hover:text-red-300 text-xs transition-all";
+        del.innerText = '✕';
+        del.addEventListener('click', ()=>{
+            const l = loadUserPresets(); l.splice(idx,1);
+            localStorage.setItem('fraktalx-presets', JSON.stringify(l));
+            renderUserPresets();
+        });
+        row.appendChild(btn); row.appendChild(del);
+        c.appendChild(row);
+    });
+}
+
+function randomize(){
+    const r = (a,b)=> a + Math.random()*(b-a);
+    applySettings({
+        ...DEFAULTS,
+        axes: Math.floor(r(2,13)),
+        axisAngle: r(-Math.PI, Math.PI),
+        angleStep: r(-0.35,0.35),
+        iterations: Math.floor(r(10,40)),
+        scale: r(1.12,1.55),
+        skew: r(-0.2,0.2),
+        foldX: r(0.2,0.9), foldY: r(0.2,0.9),
+        zoom: r(1.0,3.5),
+        rotSpeed: r(-1.2,1.2),
+        palette: Math.floor(Math.random()*PALETTES.length),
+        colorMode: Math.floor(Math.random()*5),
+        colorSpeed: r(0.3,2.2),
+        colorScale: r(0.5,2.0),
+        zoomPulse: Math.random()<0.3 ? r(0.1,0.5) : 0,
+    });
+    showToast('🎲 Zufalls-Fraktal');
+}
+
+// ============================================================
+// PALETTE CYCLE
+// ============================================================
+function cyclePalette(){
+    state.palette = (state.palette + 1) % PALETTES.length;
+    document.getElementById('input-palette').value = state.palette;
+    showToast(`Farbwelt: ${PALETTES[state.palette]}`);
+}
+
+// ============================================================
+// VIDEO RECORDING
+// ============================================================
+let mediaRecorder = null, recChunks = [], recStartTime = 0, recTimerInterval = null;
+
+function toggleRecording(){
+    if(mediaRecorder && mediaRecorder.state === 'recording'){ stopRecording(); return; }
+    const mbit = parseFloat(document.getElementById('rec-quality').value);
+    const stream = renderer.domElement.captureStream(60);
+    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)) || '';
+    recChunks = [];
+    mediaRecorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond: mbit*1e6 });
+    mediaRecorder.ondataavailable = e=>{ if(e.data.size) recChunks.push(e.data); };
+    mediaRecorder.onstop = ()=>{
+        const blob = new Blob(recChunks, { type:'video/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `fraktalx-${Date.now()}.webm`;
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+        showToast('🎬 Video gespeichert (WebM)');
+    };
+    mediaRecorder.start(250);
+    recStartTime = performance.now();
+    document.getElementById('rec-indicator').classList.remove('hidden');
+    document.getElementById('rec-indicator').classList.add('flex');
+    document.getElementById('record-btn2').innerHTML = '<i data-lucide="square" class="w-4 h-4"></i> Aufnahme stoppen';
+    lucide.createIcons();
+    recTimerInterval = setInterval(()=>{
+        const s = Math.floor((performance.now()-recStartTime)/1000);
+        document.getElementById('rec-time').innerText = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+    }, 500);
+    showToast('⏺ Aufnahme läuft…');
+}
+
+function stopRecording(){
+    if(mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+    clearInterval(recTimerInterval);
+    document.getElementById('rec-indicator').classList.add('hidden');
+    document.getElementById('rec-indicator').classList.remove('flex');
+    document.getElementById('record-btn2').innerHTML = '<i data-lucide="circle" class="w-4 h-4"></i> Aufnahme starten';
+    lucide.createIcons();
+}
+
+// ============================================================
+// EVENTS / GESTURES
+// ============================================================
+function isOverUI(e){
+    return e.target.closest && (e.target.closest('#control-panel') || e.target.closest('header') || e.target.closest('#floating-ui-toggle') || e.target.closest('footer') || e.target.closest('#music-panel') || e.target.closest('#music-fab') || e.target.closest('#music-intro'));
+}
+
+function setupEvents(){
+    window.addEventListener('resize', ()=>{
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        material.uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------- DESKTOP MOUSE ----------
+    let mouseDown = false, mouseBtn = 0, lastX = 0, lastY = 0, movedFar = false, downX = 0, downY = 0;
+
+    window.addEventListener('contextmenu', e=>{ if(!isOverUI(e)) e.preventDefault(); });
+
+    window.addEventListener('mousedown', e=>{
+        if(isOverUI(e)) return;
+        mouseDown = true; mouseBtn = e.button; movedFar = false;
+        lastX = downX = e.clientX; lastY = downY = e.clientY;
+    });
+    window.addEventListener('mouseup', ()=>{ mouseDown = false; });
+
+    window.addEventListener('mousemove', e=>{
+        if(!mouseDown || isOverUI(e)) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) movedFar = true;
+        if(!movedFar){ lastX = e.clientX; lastY = e.clientY; return; }
+
+        if(mouseBtn === 2 || e.altKey){
+            // Rechtsklick / Alt: Pan (Bildausschnitt verschieben)
+            state.targetPanX -= (dx/window.innerHeight)*state.zoom;
+            state.targetPanY += (dy/window.innerHeight)*state.zoom;
+        } else if(e.shiftKey){
+            // Shift: relativer Achsenwinkel (X) + Winkel-Drift pro Iteration (Y)
+            state.targetAxisAngle += dx * 0.004;
+            state.targetAngleStep = clamp(state.targetAngleStep - dy*0.0012, -0.6, 0.6);
+            syncSlider('axisAngle', wrapPi(state.targetAxisAngle));
+            syncSlider('angleStep', state.targetAngleStep);
+        } else if(e.ctrlKey){
+            // Strg: Dreh-Tempo
+            state.targetRotSpeed = clamp(state.targetRotSpeed + dx*0.006, -3, 3);
+            syncSlider('rotSpeed', state.targetRotSpeed);
+        } else {
+            // Normal: Falt-Offset = der "in die Tiefe fallende" räumliche Ausschnitt
+            state.targetFoldX = clamp(state.targetFoldX + dx*0.0011, 0, 1.5);
+            state.targetFoldY = clamp(state.targetFoldY - dy*0.0011, 0, 1.5);
+            syncSlider('foldX', state.targetFoldX);
+            syncSlider('foldY', state.targetFoldY);
+        }
+        lastX = e.clientX; lastY = e.clientY;
+    });
+
+    window.addEventListener('dblclick', e=>{ if(!isOverUI(e)) cyclePalette(); });
+
+    window.addEventListener('wheel', e=>{
+        if(isOverUI(e)) return;
+        if(e.ctrlKey){
+            e.preventDefault();
+            state.iterations = clamp(state.iterations + (e.deltaY > 0 ? -1 : 1), 1, 64);
+            syncSlider('iterations', state.iterations);
+        } else {
+            state.targetZoom = clamp(state.targetZoom * (1 + e.deltaY*0.0011), 0.15, 8);
+            syncSlider('zoom', state.targetZoom);
+        }
+    }, { passive:false });
+
+    // ---------- MOBILE TOUCH ----------
+    let tState = { n:0, lastX:0, lastY:0, startDist:0, startAngle:0, startZoom:1, startAxisAngle:0, lastCx:0, lastCy:0, moved:false, startT:0, threeLastX:0 };
+
+    window.addEventListener('touchstart', e=>{
+        if(isOverUI(e)) return;
+        tState.n = e.touches.length;
+        tState.moved = false;
+        if(tState.n === 1){
+            tState.lastX = e.touches[0].clientX; tState.lastY = e.touches[0].clientY;
+            tState.startT = performance.now();
+        } else if(tState.n === 2){
+            const [a,b] = [e.touches[0], e.touches[1]];
+            tState.startDist = Math.hypot(b.clientX-a.clientX, b.clientY-a.clientY);
+            tState.startAngle = Math.atan2(b.clientY-a.clientY, b.clientX-a.clientX);
+            tState.startZoom = state.targetZoom;
+            tState.startAxisAngle = state.targetAxisAngle;
+            tState.lastCx = (a.clientX+b.clientX)/2; tState.lastCy = (a.clientY+b.clientY)/2;
+        } else if(tState.n === 3){
+            tState.threeLastX = e.touches[0].clientX;
+        }
+    }, { passive:false });
+
+    window.addEventListener('touchmove', e=>{
+        if(isOverUI(e)) return;
+        e.preventDefault();
+        const n = e.touches.length;
+        if(n === 1 && tState.n === 1){
+            const dx = e.touches[0].clientX - tState.lastX;
+            const dy = e.touches[0].clientY - tState.lastY;
+            if(Math.hypot(dx,dy) > 2) tState.moved = true;
+            // 1 Finger: Falt-Offset (räumlicher Tiefen-Ausschnitt)
+            state.targetFoldX = clamp(state.targetFoldX + dx*0.0011, 0, 1.5);
+            state.targetFoldY = clamp(state.targetFoldY - dy*0.0011, 0, 1.5);
+            syncSlider('foldX', state.targetFoldX);
+            syncSlider('foldY', state.targetFoldY);
+            tState.lastX = e.touches[0].clientX; tState.lastY = e.touches[0].clientY;
+        } else if(n === 2){
+            const [a,b] = [e.touches[0], e.touches[1]];
+            const dist = Math.hypot(b.clientX-a.clientX, b.clientY-a.clientY);
+            const ang = Math.atan2(b.clientY-a.clientY, b.clientX-a.clientX);
+            const cx = (a.clientX+b.clientX)/2, cy = (a.clientY+b.clientY)/2;
+            // Pinch = Zoom
+            if(tState.startDist > 0){
+                state.targetZoom = clamp(tState.startZoom * (tState.startDist/dist), 0.15, 8);
+                syncSlider('zoom', state.targetZoom);
+            }
+            // Zwei-Finger-Rotation = relativer Achsenwinkel
+            state.targetAxisAngle = tState.startAxisAngle + (ang - tState.startAngle) * 1.2;
+            syncSlider('axisAngle', wrapPi(state.targetAxisAngle));
+            // Zwei-Finger-Schieben = Pan
+            state.targetPanX -= ((cx - tState.lastCx)/window.innerHeight)*state.zoom;
+            state.targetPanY += ((cy - tState.lastCy)/window.innerHeight)*state.zoom;
+            tState.lastCx = cx; tState.lastCy = cy;
+            tState.moved = true;
+        } else if(n === 3){
+            // 3 Finger horizontal = Dreh-Tempo
+            const dx = e.touches[0].clientX - tState.threeLastX;
+            state.targetRotSpeed = clamp(state.targetRotSpeed + dx*0.008, -3, 3);
+            syncSlider('rotSpeed', state.targetRotSpeed);
+            tState.threeLastX = e.touches[0].clientX;
+            tState.moved = true;
+        }
+    }, { passive:false });
+
+    window.addEventListener('touchend', e=>{
+        if(isOverUI(e)) return;
+        const now = performance.now();
+        if(tState.n === 1 && !tState.moved && (now - tState.startT) < 250){
+            if(now - (window._lastTap||0) < 300){ cyclePalette(); window._lastTap = 0; }
+            else window._lastTap = now;
+        }
+        tState.n = e.touches.length;
+        if(tState.n === 1){ tState.lastX = e.touches[0].clientX; tState.lastY = e.touches[0].clientY; tState.moved = true; }
+    });
+
+    // ---------- SELECTS, TOGGLES, BUTTONS ----------
+    document.getElementById('input-palette').addEventListener('change', e=>{ state.palette = parseInt(e.target.value); });
+    document.getElementById('input-colormode').addEventListener('change', e=>{ state.colorMode = parseInt(e.target.value); });
+
+    document.getElementById('invert-toggle').addEventListener('click', ()=>{ state.invert = !state.invert; setToggle('invert-toggle', state.invert); });
+    document.getElementById('morph-toggle').addEventListener('click', ()=>{ state.autoMorph = !state.autoMorph; setToggle('morph-toggle', state.autoMorph); });
+
+    // Delegation: funktioniert auch, wenn Icons/Buttons neu gerendert werden
+    document.addEventListener('click', e=>{
+        if(e.target.closest('#toggle-ui') || e.target.closest('#floating-ui-toggle')) toggleUI();
+    });
+    document.getElementById('reset-btn').addEventListener('click', ()=>{ applySettings({...DEFAULTS}); showToast('Zurückgesetzt'); });
+    document.getElementById('random-btn').addEventListener('click', randomize);
+    document.getElementById('record-btn').addEventListener('click', toggleRecording);
+    document.getElementById('record-btn2').addEventListener('click', toggleRecording);
+    document.getElementById('pause-btn').addEventListener('click', togglePause);
+
+    document.getElementById('fullscreen-btn').addEventListener('click', ()=>{
+        if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+        else document.exitFullscreen();
+    });
+
+    document.getElementById('screenshot-btn').addEventListener('click', takeScreenshot);
+
+    // ---------- KEYBOARD ----------
+    window.addEventListener('keydown', e=>{
+        // Nur Text-Eingaben blockieren Shortcuts — Slider/Selects geben sie frei
+        if(e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+        if(e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT'){
+            if(e.key === ' ' || e.key.startsWith('Arrow')) return; // dort native Bedienung lassen
+            e.target.blur();
+        }
+        switch(e.key.toLowerCase()){
+            case 'h': toggleUI(); break;
+            case ' ': e.preventDefault(); togglePause(); break;
+            case 'r': randomize(); break;
+            case 's': takeScreenshot(); break;
+            case 'v': toggleRecording(); break;
+            case 'f': document.getElementById('fullscreen-btn').click(); break;
+            case 'c': cyclePalette(); break;
+            case 'arrowup': state.iterations = clamp(state.iterations+1,1,64); syncSlider('iterations', state.iterations); break;
+            case 'arrowdown': state.iterations = clamp(state.iterations-1,1,64); syncSlider('iterations', state.iterations); break;
+        }
+    });
+}
+
+function takeScreenshot(){
+    renderer.render(scene, camera);
+    const a = document.createElement('a');
+    a.download = `fraktalx-${Date.now()}.png`;
+    a.href = renderer.domElement.toDataURL('image/png');
+    a.click();
+    showToast('📸 Screenshot gespeichert');
+}
+
+function togglePause(){
+    state.paused = !state.paused;
+    document.getElementById('pause-btn').innerHTML = `<i data-lucide="${state.paused?'play':'pause'}" class="w-5 h-5"></i>`;
+    lucide.createIcons();
+    showToast(state.paused ? '⏸ Pausiert' : '▶ Läuft');
+}
+
+function toggleUI(){
+    state.uiVisible = !state.uiVisible;
+    const w = document.getElementById('ui-wrapper');
+    const f = document.getElementById('floating-ui-toggle');
+    const fab = document.getElementById('music-fab');
+    clearTimeout(window._uiHideT);
+    if(state.uiVisible){
+        w.style.visibility = 'visible';
+        w.classList.remove('opacity-0','pointer-events-none');
+        fab.style.visibility = 'visible';
+        fab.classList.remove('opacity-0','pointer-events-none');
+        f.classList.add('opacity-0','pointer-events-none'); f.classList.remove('opacity-20','pointer-events-auto');
+    } else {
+        w.classList.add('opacity-0','pointer-events-none');
+        fab.classList.add('opacity-0','pointer-events-none');
+        // Nach dem Ausblenden komplett unklickbar machen (unsichtbare Buttons fangen sonst Klicks)
+        window._uiHideT = setTimeout(()=>{ if(!state.uiVisible) { w.style.visibility = 'hidden'; fab.style.visibility = 'hidden'; } }, 520);
+        f.classList.remove('opacity-0','pointer-events-none'); f.classList.add('opacity-20','pointer-events-auto');
+    }
+}
+
+const clamp = (v,a,b)=> Math.max(a, Math.min(b, v));
+const wrapPi = a=>{ a = (a + Math.PI) % (2*Math.PI); if(a < 0) a += 2*Math.PI; return a - Math.PI; };
+
+// ============================================================
+// ANIMATION LOOP
+// ============================================================
+const clock = new THREE.Clock();
+let animTime = 0, fpsFrames = 0, fpsLast = 0;
+
+function animate(){
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.1);
+    if(!state.paused) animTime += dt;
+
+    // FPS-Anzeige
+    fpsFrames++;
+    const now = performance.now();
+    if(now - fpsLast > 1000){
+        document.getElementById('fps').innerText = `${fpsFrames} fps`;
+        fpsFrames = 0; fpsLast = now;
+    }
+
+    // Smooth Lerp aller interaktiven Parameter
+    const L = 1 - Math.pow(0.0001, dt); // framerate-unabhängiger Lerp (~0.08 bei 60fps)
+    state.zoom      += (state.targetZoom - state.zoom) * L;
+    state.panX      += (state.targetPanX - state.panX) * L;
+    state.panY      += (state.targetPanY - state.panY) * L;
+    state.foldX     += (state.targetFoldX - state.foldX) * L;
+    state.foldY     += (state.targetFoldY - state.foldY) * L;
+    state.axisAngle += (state.targetAxisAngle - state.axisAngle) * L;
+    state.angleStep += (state.targetAngleStep - state.angleStep) * L;
+    state.rotSpeed  += (state.targetRotSpeed - state.rotSpeed) * L;
+
+    if(!state.paused){
+        // Akkumulierte Phasen → Tempo-Änderungen springen nie
+        state.rotPhase += dt * 0.04 * state.rotSpeed;
+        state.colorPhase += dt * 0.12 * state.colorSpeed;
+        if(state.axisDrift !== 0){
+            state.targetAxisAngle += dt * state.axisDrift;
+        }
+        // Auto-Morph: Falt-Offset wandert auf Lissajous-Bahn
+        if(state.autoMorph){
+            const t = animTime * 0.15 * state.morphSpeed;
+            const cX = state.targetFoldX, cY = state.targetFoldY;
+            const mR = state.morphRange * 0.12;
+            material.uniforms.u_fold.value.set(
+                clamp(state.foldX + Math.sin(t*1.0)*mR, 0, 1.5),
+                clamp(state.foldY + Math.cos(t*0.73)*mR, 0, 1.5)
+            );
+        } else {
+            material.uniforms.u_fold.value.set(state.foldX, state.foldY);
+        }
+    } else {
+        material.uniforms.u_fold.value.set(state.foldX, state.foldY);
+    }
+
+    // Zoom-Pulsieren
+    let zoomFinal = state.zoom;
+    if(state.zoomPulse > 0 && !state.paused){
+        zoomFinal *= 1 + Math.sin(animTime * 0.8) * state.zoomPulse * 0.25;
+    }
+
+    const u = material.uniforms;
+    u.u_time.value = animTime;
+    u.u_zoom.value = zoomFinal;
+    u.u_pan.value.set(state.panX, state.panY);
+    u.u_axes.value = state.axes;
+    u.u_axisAngle.value = state.axisAngle;
+    u.u_angleStep.value = state.angleStep;
+    u.u_rotPhase.value = state.rotPhase;
+    u.u_scale.value = state.scale;
+    u.u_skew.value = state.skew;
+    u.u_iterations.value = state.iterations;
+    u.u_palette.value = state.palette;
+    u.u_colorMode.value = state.colorMode;
+    u.u_colorPhase.value = state.colorPhase;
+    u.u_hueShift.value = state.hueShift;
+    u.u_colorScale.value = state.colorScale;
+    u.u_saturation.value = state.saturation;
+    u.u_brightness.value = state.brightness;
+    u.u_contrast.value = state.contrast;
+    u.u_glowStrength.value = state.glow;
+    u.u_invert.value = state.invert ? 1 : 0;
+
+    renderer.render(scene, camera);
+}
+
+// ============================================================
+// MUSIK-PLAYER (Enzo Cage — Sinus)
+// ============================================================
+const MUSIC_BASE = 'http://www.enzocage.de/mp3/enzo_cage_sinus/';
+const MUSIC_TRACKS = ['sun','bright','atari','cloth','glitter','koriander','mud','particles','point','porlamar','snake','snow','tao','u3','weak']
+    .map(n => ({ title: n.charAt(0).toUpperCase()+n.slice(1), url: `${MUSIC_BASE}enzo_cage_${n}.mp3` }));
+
+const musicAudio = new Audio();
+musicAudio.volume = 0.8;
+let musicIndex = 0, musicPlaying = false, musicShuffle = false;
+
+function musicEls(){ return {
+    panel: document.getElementById('music-panel'),
+    play: document.getElementById('music-play'),
+    fab: document.getElementById('music-fab'),
+    title: document.getElementById('music-track-title'),
+    status: document.getElementById('music-status'),
+    cur: document.getElementById('music-cur'),
+    dur: document.getElementById('music-dur'),
+    prog: document.getElementById('music-progress'),
+};}
+
+const fmtTime = s => isNaN(s) ? '0:00' : `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+
+function setPlayIcons(){
+    const icon = musicPlaying ? 'pause' : 'play';
+    document.getElementById('music-play').innerHTML = `<i data-lucide="${icon}" class="w-8 h-8 ${musicPlaying?'':'ml-1'}"></i>`;
+    document.getElementById('music-fab').innerHTML = `<i data-lucide="${icon}" class="w-7 h-7 ${musicPlaying?'':'ml-0.5'}"></i>`;
+    document.getElementById('music-fab').classList.toggle('animate-pulse', !musicPlaying);
+    lucide.createIcons();
+}
+
+function musicLoad(idx, autoplay = true){
+    musicIndex = (idx + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
+    const t = MUSIC_TRACKS[musicIndex];
+    const e = musicEls();
+    e.title.innerText = `Enzo Cage — ${t.title}`;
+    e.status.innerText = `Track ${musicIndex+1}/${MUSIC_TRACKS.length} · Album Sinus`;
+    musicAudio.src = t.url;
+    renderMusicPlaylist();
+    if(autoplay){
+        musicAudio.play().then(()=>{ musicPlaying = true; setPlayIcons(); })
+        .catch(()=>{ e.status.innerText = 'Ladefehler — Datei blockiert oder offline'; musicPlaying = false; setPlayIcons(); });
+    }
+}
+
+function musicToggle(){
+    if(!musicAudio.src){ musicLoad(0); return; }
+    if(musicPlaying){ musicAudio.pause(); musicPlaying = false; }
+    else { musicAudio.play().catch(()=>{}); musicPlaying = true; }
+    setPlayIcons();
+}
+
+function musicNext(){ musicLoad(musicShuffle ? Math.floor(Math.random()*MUSIC_TRACKS.length) : musicIndex+1); }
+
+function renderMusicPlaylist(){
+    const c = document.getElementById('music-playlist');
+    c.innerHTML = '';
+    MUSIC_TRACKS.forEach((t,i)=>{
+        const row = document.createElement('button');
+        const active = i === musicIndex;
+        row.className = `w-full flex items-center gap-3 px-4 py-2 text-left text-xs transition-all ${active ? 'bg-purple-500/25 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white'}`;
+        row.innerHTML = `<span class="font-mono text-[10px] ${active?'text-purple-300':'text-zinc-600'}">${String(i+1).padStart(2,'0')}</span>
+            <span class="truncate flex-1">${t.title}</span>
+            ${active && musicPlaying ? '<span class="text-purple-300">♪</span>' : ''}`;
+        row.addEventListener('click', ()=> musicLoad(i));
+        c.appendChild(row);
+    });
+}
+
+function toggleMusicPanel(){
+    const p = document.getElementById('music-panel');
+    const hidden = p.classList.toggle('hidden');
+    p.classList.toggle('flex', !hidden);
+}
+
+function setupMusic(){
+    document.getElementById('music-toggle').addEventListener('click', toggleMusicPanel);
+    document.getElementById('music-close').addEventListener('click', toggleMusicPanel);
+    document.getElementById('music-play').addEventListener('click', musicToggle);
+    document.getElementById('music-fab').addEventListener('click', ()=>{
+        // Erster Klick öffnet auch das Panel, damit man sieht was läuft
+        if(!musicAudio.src) toggleMusicPanel();
+        musicToggle();
+    });
+    document.getElementById('music-prev').addEventListener('click', ()=> musicLoad(musicIndex-1));
+    document.getElementById('music-next').addEventListener('click', musicNext);
+    document.getElementById('music-shuffle').addEventListener('click', e=>{
+        musicShuffle = !musicShuffle;
+        e.currentTarget.classList.toggle('text-purple-300', musicShuffle);
+        e.currentTarget.classList.toggle('text-zinc-500', !musicShuffle);
+        showToast(musicShuffle ? '🔀 Shuffle an' : 'Shuffle aus');
+    });
+    document.getElementById('music-volume').addEventListener('input', e=>{ musicAudio.volume = parseFloat(e.target.value); });
+    document.getElementById('music-progress').addEventListener('input', e=>{
+        if(musicAudio.duration) musicAudio.currentTime = musicAudio.duration * e.target.value / 100;
+    });
+    musicAudio.addEventListener('timeupdate', ()=>{
+        const e = musicEls();
+        if(musicAudio.duration){
+            e.prog.value = (musicAudio.currentTime/musicAudio.duration)*100;
+            e.cur.innerText = fmtTime(musicAudio.currentTime);
+            e.dur.innerText = fmtTime(musicAudio.duration);
+        }
+    });
+    musicAudio.addEventListener('ended', musicNext);
+    musicAudio.addEventListener('error', ()=>{
+        musicEls().status.innerText = 'Fehler: Track nicht erreichbar';
+        musicPlaying = false; setPlayIcons();
+    });
+    window.addEventListener('keydown', e=>{
+        if(e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+        if(e.key.toLowerCase() === 'm') toggleMusicPanel();
+    });
+    renderMusicPlaylist();
+
+    // Musik bei der ersten Interaktion mit der App starten
+    // (Browser erlauben Audio erst nach einer User-Geste)
+    const autoStart = ()=>{
+        if(!musicAudio.src && !musicPlaying) musicLoad(0);
+        window.removeEventListener('pointerdown', autoStart, true);
+        window.removeEventListener('keydown', autoStart, true);
+    };
+    window.addEventListener('pointerdown', autoStart, true);
+    window.addEventListener('keydown', autoStart, true);
+
+    // Intro-Overlay: 2 Sekunden (oder Klick), dann sanft ausblenden
+    const dismissIntro = ()=>{
+        const intro = document.getElementById('music-intro');
+        if(!intro) return;
+        intro.classList.add('opacity-0');
+        setTimeout(()=> intro.remove(), 750);
+    };
+    setTimeout(dismissIntro, 2000);
+    document.getElementById('music-intro').addEventListener('click', e=>{
+        if(e.target.tagName !== 'A') dismissIntro();
+    });
+}
+
+// ============================================================
+// START
+// ============================================================
+window.onload = function(){
+    // Palette-Dropdown befüllen
+    const sel = document.getElementById('input-palette');
+    PALETTES.forEach((name,i)=>{
+        const o = document.createElement('option');
+        o.value = i; o.innerText = name;
+        sel.appendChild(o);
+    });
+
+    initWebGL();
+    buildSliders();
+    setupTabs();
+    setupEvents();
+    setupPresets();
+    setupMusic();
+    lucide.createIcons();
+    applySettings({...DEFAULTS, ...PRESETS[0].o});
+    animate();
+};
+</script>
+</body>
+</html>
